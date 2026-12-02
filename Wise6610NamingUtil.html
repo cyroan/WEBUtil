@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>設備點位命名原則輔助工具</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome 圖示庫 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入 Google Fonts Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <i class="fa-solid fa-tags text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-wide">設備與感測器命名原則產生器</h1>
+                    <p class="text-xs text-slate-400">依循 11 階標準編碼規範，快速建立、核對與匯出清單</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs bg-slate-800 px-3 py-1.5 rounded-full border border-slate-700">
+                <span class="text-slate-400">樣板範例：</span>
+                <span class="mono text-amber-400 select-all">F_F18P6_F_RF_20/U.5_ME_SEX201_ARCHLR301_<span class="text-rose-400">$DIR</span>-motor<span class="text-rose-400">$VIB</span>-DE_<span class="text-rose-400">$UNIT</span>_P6B_SEX201</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 即時預覽與操作卡片 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sticky top-20 z-20">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex-grow min-w-0">
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <span class="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">即時預覽組合結果</span>
+                        <span class="text-xs text-rose-600 bg-rose-50 px-2 py-0.5 rounded font-medium">
+                            程式取代變數：<span class="mono font-bold">$DIR</span>(A/V/H) &bull; <span class="mono font-bold">$VIB</span>(Acc/Vel/Temp) &bull; <span class="mono font-bold">$UNIT</span>(g/mm/s/C)
+                        </span>
+                        <span id="validationBadge" class="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded hidden">
+                            <i class="fa-solid fa-triangle-exclamation mr-1"></i>部分欄位尚未填寫
+                        </span>
+                    </div>
+                    <div class="bg-slate-900 text-emerald-400 p-3.5 rounded-xl mono text-sm sm:text-base md:text-lg font-bold break-all shadow-inner border border-slate-700 flex items-center justify-between gap-2">
+                        <span id="livePreview">F_F18P6_F_RF_20/U.5_ME_SEX201_ARCHLR301_$DIR-motor$VIB-DE_$UNIT_P6B_SEX201</span>
+                        <button onclick="copySinglePreview()" title="複製此預覽字串" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition shrink-0">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+                    <button type="button" onclick="resetForm()" class="w-full sm:w-auto px-4 py-3 rounded-xl border border-slate-300 text-slate-700 font-medium hover:bg-slate-50 active:scale-95 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>重設預設值</span>
+                    </button>
+                    <button type="button" onclick="addRow()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md shadow-blue-600/20 active:scale-95 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>確認並新增至下方清單</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 11 欄位輸入表單 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
+                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-blue-600"></i>
+                    <span>參數設定區 (依序 1 ~ 11 欄)</span>
+                </h2>
+                <span class="text-xs text-slate-500">提示：切換選項或輸入文字時，上方預覽會即時更新</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+
+                <!-- 1. 類別 (Type) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">1</span>
+                        類別 (Type)
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">設備安裝形式：固定式 F / 移動式 P</p>
+                    <select id="f1_type" onchange="updatePreview()" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+                        <option value="F" selected>F - 固定式 (Fix)</option>
+                        <option value="P">P - 移動式 (Portable)</option>
+                    </select>
+                </div>
+
+                <!-- 2. 廠區 (Fab) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">2</span>
+                        廠區 (Fab)
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">所屬廠區編號 (例如：F18P6)</p>
+                    <input type="text" id="f2_fab" value="F18P6" oninput="updatePreview()" placeholder="例：F18P6" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono uppercase focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+                </div>
+
+                <!-- 3. 棟別 (Building) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">3</span>
+                        棟別 (Building)
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">建築物代碼：FAB 棟 F / CUP 棟 C</p>
+                    <select id="f3_building" onchange="updatePreview()" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+                        <option value="F" selected>F - FAB 棟</option>
+                        <option value="C">C - CUP 棟</option>
+                    </select>
+                </div>
+
+                <!-- 4. 樓層 (Floor) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">4</span>
+                        樓層 (Floor)
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">所在樓層 (範圍 LB2 ~ RF)</p>
+                    <div class="flex gap-2">
+                        <select id="f4_floor_select" onchange="syncFloorInput()" class="w-1/2 rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-blue-500 outline-none">
+                            <option value="LB2">LB2</option>
+                            <option value="LB1">LB1</option>
+                            <option value="1F">1F</option>
+                            <option value="2F">2F</option>
+                            <option value="3F">3F</option>
+                            <option value="4F">4F</option>
+                            <option value="RF" selected>RF</option>
+                            <option value="CUSTOM">自訂...</option>
+                        </select>
+                        <input type="text" id="f4_floor" value="RF" oninput="updatePreview()" placeholder="自訂樓層" class="w-1/2 rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono uppercase focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- 5. 柱位 / Tool ID -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">5</span>
+                        柱位 / Tool ID
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">實際安裝柱位或機台代號 (例：3/D、20/U.5)</p>
+                    <input type="text" id="f5_pillar" value="20/U.5" oninput="updatePreview()" placeholder="例：3/D 或 11/Z" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono uppercase focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+                </div>
+
+                <!-- 6. 系統課 (Dept) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">6</span>
+                        系統課 (Dept)
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">廠務負責單位 (水/電/機械/氣化)</p>
+                    <select id="f6_dept" onchange="handleDeptChange()" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+                        <option value="WT">WT - 水課 (區間 1000)</option>
+                        <option value="ME" selected>ME - 機械課 (區間 2000)</option>
+                        <option value="IE">IE - 電課 (區間 3000)</option>
+                        <option value="GC">GC - 氣化課 (區間 4000)</option>
+                    </select>
+                </div>
+
+                <!-- 7. 系統別 (System)/設備編碼 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">7</span>
+                        系統別 (System) / 設備編碼
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">具體次系統名稱與設備編號 (例：SEX201)</p>
+                    <div class="flex gap-2">
+                        <select id="f7_sys_preset" onchange="applySysPreset()" class="w-2/5 rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-blue-500 outline-none">
+                            <option value="">常用快選</option>
+                            <option value="PCW">PCW</option>
+                            <option value="WSR">WSR</option>
+                            <option value="CDA">CDA</option>
+                            <option value="SEX201" selected>SEX201</option>
+                            <option value="AAS">AAS</option>
+                            <option value="MAU">MAU</option>
+                            <option value="CT">CT</option>
+                        </select>
+                        <input type="text" id="f7_system" value="SEX201" oninput="updatePreview()" placeholder="輸入系統/設備碼" class="w-3/5 rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono uppercase focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- 8. 傳輸裝置編碼 (Gateway Code) -->
+                <div class="bg-blue-50/60 p-4 rounded-xl border border-blue-200 md:col-span-2">
+                    <div class="flex flex-wrap justify-between items-center mb-1">
+                        <label class="block text-sm font-bold text-blue-900">
+                            <span class="inline-block w-5 h-5 text-center leading-5 bg-blue-600 text-white text-xs rounded-full mr-1">8</span>
+                            傳輸裝置編碼 (Gateway Code)
+                        </label>
+                        <span id="deptRangeHint" class="text-xs font-medium text-blue-700 bg-blue-100 px-2 py-0.5 rounded">目前機械課 ME 建議區間：2000</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mb-2">[廠商代碼] + [控制箱名稱在廠商後編碼] (例：控制箱在 LR3 編號 01 → LR301，搭配智禾 ARCH → ARCHLR301)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">廠商代碼</span>
+                            <select id="f8_vendor" onchange="buildGatewayCode()" class="w-full rounded-lg border-slate-300 border bg-white px-2.5 py-2 text-sm focus:border-blue-500 outline-none">
+                                <option value="ARCH" selected>ARCH - 智禾 (F18P6上拋)</option>
+                                <option value="YCS">YCS - 宇辰</option>
+                                <option value="PW">PW - 譜威 (直接上拋)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">控制箱位置/編號</span>
+                            <input type="text" id="f8_box" value="LR301" oninput="buildGatewayCode()" placeholder="例：LR301" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono uppercase focus:border-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">組合結果 (可手動微調)</span>
+                            <input type="text" id="f8_gateway" value="ARCHLR301" oninput="updatePreview()" class="w-full rounded-lg border-blue-300 border bg-white px-3 py-2 text-sm mono font-bold text-blue-900 uppercase focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 9. 量測方向/量測機器/Sensor 類別 (Category) -->
+                <div class="bg-amber-50/60 p-4 rounded-xl border border-amber-200 md:col-span-2 lg:col-span-2">
+                    <label class="block text-sm font-bold text-amber-900 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-amber-600 text-white text-xs rounded-full mr-1">9</span>
+                        量測方向 / 量測機器 / Sensor 類別 (Category)
+                    </label>
+                    <p class="text-xs text-slate-600 mb-2">格式：<span class="font-semibold text-amber-800">[$DIR]-[機器][$VIB]-[驅動端]</span>（保留 <span class="mono text-rose-600 font-bold">$DIR</span> 與 <span class="mono text-rose-600 font-bold">$VIB</span> 供產出 CSV 後由程式取代）</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">量測方向 ($DIR)</span>
+                            <select id="f9_dir" onchange="buildCategoryCode()" class="w-full rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-amber-500 outline-none">
+                                <option value="$DIR" selected>$DIR (程式代換: A/V/H)</option>
+                                <option value="H">H (水平)</option>
+                                <option value="V">V (垂直)</option>
+                                <option value="A">A (軸向)</option>
+                                <option value="">(無方向)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">機器 / 物理量</span>
+                            <select id="f9_machine_preset" onchange="syncMachineInput()" class="w-full rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-amber-500 outline-none">
+                                <option value="motor" selected>motor</option>
+                                <option value="impeller">impeller</option>
+                                <option value="Flow">Flow (流量)</option>
+                                <option value="weight">weight (重量)</option>
+                                <option value="current">current (電流)</option>
+                                <option value="VOC">VOC (待確認)</option>
+                                <option value="CUSTOM">自訂...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">振動/物理量 ($VIB)</span>
+                            <select id="f9_vib" onchange="buildCategoryCode()" class="w-full rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-amber-500 outline-none">
+                                <option value="$VIB" selected>$VIB (程式代換: Acc/Vel/Temp)</option>
+                                <option value="Acc">Acc</option>
+                                <option value="Vel">Vel</option>
+                                <option value="Temp">Temp</option>
+                                <option value="">(無)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-500 block mb-0.5">驅動端 (DE/NDE)</span>
+                            <select id="f9_drive" onchange="buildCategoryCode()" class="w-full rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-amber-500 outline-none">
+                                <option value="DE" selected>DE (驅動端)</option>
+                                <option value="NDE">NDE (非驅動端)</option>
+                                <option value="">(無)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[11px] text-slate-500 block mb-0.5">組合結果 (可直接手動微調)</span>
+                        <input type="text" id="f9_category" value="$DIR-motor$VIB-DE" oninput="updatePreview()" class="w-full rounded-lg border-amber-300 border bg-white px-3 py-2 text-sm mono font-bold text-amber-900 focus:border-amber-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- 10. 量值單位 (Unit) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                    <label class="block text-sm font-bold text-slate-700 mb-1">
+                        <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">10</span>
+                        量值單位 (Unit)
+                    </label>
+                    <p class="text-xs text-slate-500 mb-2">預設保留 <span class="mono text-rose-600 font-bold">$UNIT</span> (後續程式代換：g, mm/s, C)</p>
+                    <div class="flex gap-2">
+                        <select id="f10_unit_preset" onchange="applyUnitPreset()" class="w-1/2 rounded-lg border-slate-300 border bg-white px-2 py-2 text-sm focus:border-blue-500 outline-none">
+                            <option value="$UNIT" selected>$UNIT (程式代換)</option>
+                            <option value="g">g</option>
+                            <option value="mm/s">mm/s</option>
+                            <option value="C">C</option>
+                            <option value="mg">mg</option>
+                            <option value="CMH">CMH</option>
+                            <option value="A">A</option>
+                            <option value="ppm">ppm</option>
+                            <option value="CUSTOM">自訂...</option>
+                        </select>
+                        <input type="text" id="f10_unit" value="$UNIT" oninput="updatePreview()" placeholder="單位" class="w-1/2 rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono font-bold text-rose-700 focus:border-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- 11. 資產/儀器編號 -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80 md:col-span-2 lg:col-span-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700">
+                                <span class="inline-block w-5 h-5 text-center leading-5 bg-slate-800 text-white text-xs rounded-full mr-1">11</span>
+                                資產 / 儀器編號 (Asset / Instrument ID)
+                            </label>
+                            <p class="text-xs text-slate-500 mt-0.5">設備自定義名稱或 FAM 資產編號（移動式建議綁定，這部分由 user 協助確認，例：P6B_SEX201）</p>
+                        </div>
+                        <div class="w-full sm:w-80">
+                            <input type="text" id="f11_asset" value="P6B_SEX201" oninput="updatePreview()" placeholder="例：P6B_SEX201" class="w-full rounded-lg border-slate-300 border bg-white px-3 py-2 text-sm mono uppercase focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+        <!-- 三軸感測器安裝方向模擬器 (7點位純模擬預覽) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-indigo-200 p-6">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-5">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-compass-drafting text-indigo-600"></i>
+                            <span>三軸感測器安裝方式模擬預覽 (7 點位展開示意)</span>
+                        </h2>
+                        <span class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                            純預覽示意 &bull; 不寫入正式清單
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">模擬「後續外部程式」讀取上方含 <span class="mono font-bold text-rose-600">$DIR / $VIB / $UNIT</span> 的樣板後，依現場安裝姿態展開之 7 個完整點位名稱（正式匯出仍維持單一樣板）</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" onclick="copySimulatedPoints()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium transition flex items-center gap-2 active:scale-95">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>複製模擬預覽 (7 筆)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3 種安裝方式選擇卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+                <button type="button" id="mountBtn1" onclick="selectMountMode(1)" class="mount-mode-btn text-left p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 transition flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-indigo-600 mb-0.5">安裝方式 1</div>
+                        <div class="mono font-bold text-slate-800 text-sm sm:text-base">Z &rarr; H , X &rarr; V</div>
+                        <div class="text-xs text-slate-500 mt-1">推導：X=垂直(V)、<span class="font-bold text-indigo-700">Y=軸向(A)</span>、Z=水平(H)</div>
+                    </div>
+                    <i id="mountCheck1" class="fa-solid fa-circle-check text-indigo-600 text-xl"></i>
+                </button>
+
+                <button type="button" id="mountBtn2" onclick="selectMountMode(2)" class="mount-mode-btn text-left p-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-300 transition flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-slate-500 mb-0.5">安裝方式 2</div>
+                        <div class="mono font-bold text-slate-800 text-sm sm:text-base">Z &rarr; V , X &rarr; H</div>
+                        <div class="text-xs text-slate-500 mt-1">推導：X=水平(H)、<span class="font-bold text-indigo-700">Y=軸向(A)</span>、Z=垂直(V)</div>
+                    </div>
+                    <i id="mountCheck2" class="fa-solid fa-circle-check text-slate-300 text-xl"></i>
+                </button>
+
+                <button type="button" id="mountBtn3" onclick="selectMountMode(3)" class="mount-mode-btn text-left p-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:border-indigo-300 transition flex items-center justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-slate-500 mb-0.5">安裝方式 3</div>
+                        <div class="mono font-bold text-slate-800 text-sm sm:text-base">Z &rarr; A , X &rarr; H</div>
+                        <div class="text-xs text-slate-500 mt-1">推導：X=水平(H)、<span class="font-bold text-indigo-700">Y=垂直(V)</span>、Z=軸向(A)</div>
+                    </div>
+                    <i id="mountCheck3" class="fa-solid fa-circle-check text-slate-300 text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 7 筆模擬結果預覽表格 -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-indigo-50/60 text-slate-600 text-xs uppercase border-b border-slate-200">
+                            <th class="py-2.5 px-3 font-bold w-12 text-center">#</th>
+                            <th class="py-2.5 px-3 font-bold w-36">感測器通道</th>
+                            <th class="py-2.5 px-3 font-bold w-28">對應方向</th>
+                            <th class="py-2.5 px-3 font-bold w-28">物理量 / 單位</th>
+                            <th class="py-2.5 px-4 font-bold">模擬產出點位名稱 (點擊單筆複製)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="simulatorTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- 由 JS 動態渲染 7 筆資料 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 已產生清單區 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-emerald-600"></i>
+                        <span>已建立的命名清單</span>
+                    </h2>
+                    <span id="rowCountBadge" class="bg-slate-100 text-slate-700 text-xs font-bold px-2.5 py-1 rounded-full">0 筆</span>
+                    <span class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                        輸出維持單一 <span class="mono font-bold">$DIR / $VIB / $UNIT</span> 樣板
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="copyAllNames()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium transition flex items-center gap-2 active:scale-95">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>複製全部編碼 (純文字)</span>
+                    </button>
+                    <button type="button" onclick="exportCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition flex items-center gap-2 active:scale-95 shadow-sm">
+                        <i class="fa-solid fa-file-csv"></i>
+                        <span>匯出 CSV 檔案</span>
+                    </button>
+                    <button type="button" onclick="clearAllRows()" class="px-3 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-sm font-medium transition flex items-center gap-1.5">
+                        <i class="fa-regular fa-trash-can"></i>
+                        <span>清空</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 表格容器 -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                            <th class="py-3 px-3 font-bold w-12 text-center">#</th>
+                            <th class="py-3 px-4 font-bold">完整命名編碼 (點擊可單筆複製)</th>
+                            <th class="py-3 px-3 font-bold">類別</th>
+                            <th class="py-3 px-3 font-bold">廠區/棟/樓</th>
+                            <th class="py-3 px-3 font-bold">柱位</th>
+                            <th class="py-3 px-3 font-bold">系統課/設備</th>
+                            <th class="py-3 px-3 font-bold">Gateway</th>
+                            <th class="py-3 px-3 font-bold">Sensor類別</th>
+                            <th class="py-3 px-3 font-bold">單位</th>
+                            <th class="py-3 px-3 font-bold">資產編號</th>
+                            <th class="py-3 px-3 font-bold text-center w-24">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- 空狀態提示 -->
+                        <tr id="emptyStateRow">
+                            <td colspan="11" class="py-12 text-center text-slate-400">
+                                <i class="fa-regular fa-folder-open text-3xl mb-2 block text-slate-300"></i>
+                                尚未新增任何命名資料，請在上方設定完成後點擊「確認並新增至下方清單」
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-400">
+            設備點位命名原則輔助工具 &bull; 支援離線單機使用、一鍵複製與 UTF-8 BOM CSV 匯出 (Excel 開啟不亂碼)
+        </div>
+    </footer>
+
+    <!-- 自訂 Toast 提示訊息框 (取代 alert) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 自訂確認刪除 Modal (取代 confirm) -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100">
+            <div class="flex items-center gap-3 text-red-600 mb-3">
+                <div class="bg-red-100 p-2 rounded-full">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-800">確認清空清單？</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-6">此動作將會移除目前下方表格中的所有已建立命名資料，且無法復原。</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50">取消</button>
+                <button onclick="executeClearAll()" class="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700">確定清空</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 儲存已建立的資料陣列
+        let generatedList = [];
+        // 目前選擇的三軸感測器安裝方式 (1, 2, 或 3)
+        let currentMountMode = 1;
+        const STORAGE_KEY = 'equipment_naming_list_v1';
+
+        // 初始化頁面
+        window.onload = function() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        generatedList = parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('無法讀取本地暫存資料:', e);
+            }
+
+            renderTable();
+            updatePreview();
+        };
+
+        // 儲存清單至瀏覽器 localStorage
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(generatedList));
+            } catch (e) {
+                console.warn('無法寫入本地暫存資料:', e);
+            }
+        }
+
+        // 取得目前 1 ~ 11 欄的表單資料與組合結果
+        function getCurrentFormData() {
+            const f1 = document.getElementById('f1_type').value.trim();
+            const f2 = document.getElementById('f2_fab').value.trim().toUpperCase();
+            const f3 = document.getElementById('f3_building').value.trim();
+            const f4 = document.getElementById('f4_floor').value.trim().toUpperCase();
+            const f5 = document.getElementById('f5_pillar').value.trim().toUpperCase();
+            const f6 = document.getElementById('f6_dept').value.trim();
+            const f7 = document.getElementById('f7_system').value.trim().toUpperCase();
+            const f8 = document.getElementById('f8_gateway').value.trim().toUpperCase();
+            const f9 = document.getElementById('f9_category').value.trim();
+            const f10 = document.getElementById('f10_unit').value.trim();
+            const f11 = document.getElementById('f11_asset').value.trim().toUpperCase();
+
+            const fields = [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11];
+            const hasEmpty = fields.some(val => val === '');
+            const fullName = fields.filter(val => val !== '').join('_');
+
+            return {
+                f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11,
+                fullName,
+                hasEmpty
+            };
+        }
+
+        // 即時更新頂部預覽列與下方模擬器
+        function updatePreview() {
+            const data = getCurrentFormData();
+            const previewEl = document.getElementById('livePreview');
+
+            // 將 $DIR, $VIB, $UNIT 以醒目顏色標示，同時確保 HTML 跳脫安全
+            const highlighted = escapeHtml(data.fullName)
+                .replace(/\$DIR/g, '<span class="text-rose-400">$DIR</span>')
+                .replace(/\$VIB/g, '<span class="text-rose-400">$VIB</span>')
+                .replace(/\$UNIT/g, '<span class="text-rose-400">$UNIT</span>');
+
+            previewEl.innerHTML = highlighted || '<span class="text-slate-500">(請輸入參數)</span>';
+
+            const badge = document.getElementById('validationBadge');
+            if (data.hasEmpty) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+
+            // 同步更新下方 7 點位模擬器
+            renderSimulator();
+        }
+
+        // 4. 樓層下拉選單連動
+        function syncFloorInput() {
+            const sel = document.getElementById('f4_floor_select').value;
+            const input = document.getElementById('f4_floor');
+            if (sel !== 'CUSTOM') {
+                input.value = sel;
+            } else {
+                input.value = '';
+                input.focus();
+            }
+            updatePreview();
+        }
+
+        // 6. 系統課切換時更新建議區間提示
+        function handleDeptChange() {
+            const dept = document.getElementById('f6_dept').value;
+            const hint = document.getElementById('deptRangeHint');
+            const rangeMap = {
+                'WT': '目前水課 WT 建議區間：1000',
+                'ME': '目前機械課 ME 建議區間：2000',
+                'IE': '目前電課 IE 建議區間：3000',
+                'GC': '目前氣化課 GC 建議區間：4000'
+            };
+            hint.textContent = rangeMap[dept] || '';
+            updatePreview();
+        }
+
+        // 7. 系統別快選連動
+        function applySysPreset() {
+            const preset = document.getElementById('f7_sys_preset').value;
+            if (preset) {
+                document.getElementById('f7_system').value = preset;
+            }
+            updatePreview();
+        }
+
+        // 8. 組合 Gateway 編碼
+        function buildGatewayCode() {
+            const vendor = document.getElementById('f8_vendor').value.trim();
+            const box = document.getElementById('f8_box').value.trim().toUpperCase();
+            document.getElementById('f8_gateway').value = vendor + box;
+            updatePreview();
+        }
+
+        // 9. 機器/物理量選單連動
+        function syncMachineInput() {
+            const preset = document.getElementById('f9_machine_preset').value;
+            if (preset === 'CUSTOM') {
+                const catInput = document.getElementById('f9_category');
+                catInput.focus();
+                showToast('請直接在下方「組合結果」欄位輸入自訂機器名稱', 'info');
+            } else {
+                buildCategoryCode();
+            }
+        }
+
+        // 9. 組合 Sensor 類別編碼
+        function buildCategoryCode() {
+            const dir = document.getElementById('f9_dir').value;
+            const machinePreset = document.getElementById('f9_machine_preset').value;
+            const machine = machinePreset === 'CUSTOM' ? '' : machinePreset;
+            const vib = document.getElementById('f9_vib').value;
+            const drive = document.getElementById('f9_drive').value;
+
+            const middle = machine + vib;
+            const parts = [dir, middle, drive].filter(part => part !== '');
+            document.getElementById('f9_category').value = parts.join('-');
+            updatePreview();
+        }
+
+        // 10. 單位快選連動
+        function applyUnitPreset() {
+            const preset = document.getElementById('f10_unit_preset').value;
+            const input = document.getElementById('f10_unit');
+            if (preset !== 'CUSTOM') {
+                input.value = preset;
+            } else {
+                input.value = '';
+                input.focus();
+            }
+            updatePreview();
+        }
+
+        // 重設表單為官方預設範例值
+        function resetForm() {
+            document.getElementById('f1_type').value = 'F';
+            document.getElementById('f2_fab').value = 'F18P6';
+            document.getElementById('f3_building').value = 'F';
+            document.getElementById('f4_floor_select').value = 'RF';
+            document.getElementById('f4_floor').value = 'RF';
+            document.getElementById('f5_pillar').value = '20/U.5';
+            document.getElementById('f6_dept').value = 'ME';
+            document.getElementById('f7_sys_preset').value = 'SEX201';
+            document.getElementById('f7_system').value = 'SEX201';
+            document.getElementById('f8_vendor').value = 'ARCH';
+            document.getElementById('f8_box').value = 'LR301';
+            document.getElementById('f8_gateway').value = 'ARCHLR301';
+            document.getElementById('f9_dir').value = '$DIR';
+            document.getElementById('f9_machine_preset').value = 'motor';
+            document.getElementById('f9_vib').value = '$VIB';
+            document.getElementById('f9_drive').value = 'DE';
+            document.getElementById('f9_category').value = '$DIR-motor$VIB-DE';
+            document.getElementById('f10_unit_preset').value = '$UNIT';
+            document.getElementById('f10_unit').value = '$UNIT';
+            document.getElementById('f11_asset').value = 'P6B_SEX201';
+
+            handleDeptChange();
+            showToast('已重設為預設範例參數', 'info');
+        }
+
+        // 新增目前組合結果至下方清單
+        function addRow() {
+            const data = getCurrentFormData();
+            if (!data.fullName) {
+                showToast('請至少填寫一個欄位再新增！', 'error');
+                return;
+            }
+
+            generatedList.push({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                ...data
+            });
+
+            saveToStorage();
+            renderTable();
+            showToast('已成功新增 1 筆命名至下方清單！', 'success');
+        }
+
+        // 渲染下方已建立的命名清單表格
+        function renderTable() {
+            const tbody = document.getElementById('resultTableBody');
+            const countBadge = document.getElementById('rowCountBadge');
+            countBadge.textContent = `${generatedList.length} 筆`;
+
+            if (generatedList.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="emptyStateRow">
+                        <td colspan="11" class="py-12 text-center text-slate-400">
+                            <i class="fa-regular fa-folder-open text-3xl mb-2 block text-slate-300"></i>
+                            尚未新增任何命名資料，請在上方設定完成後點擊「確認並新增至下方清單」
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = generatedList.map((item, idx) => {
+                const highlightedName = escapeHtml(item.fullName)
+                    .replace(/\$DIR/g, '<span class="text-rose-600">$DIR</span>')
+                    .replace(/\$VIB/g, '<span class="text-rose-600">$VIB</span>')
+                    .replace(/\$UNIT/g, '<span class="text-rose-600">$UNIT</span>');
+
+                return `
+                    <tr class="hover:bg-slate-50 transition group">
+                        <td class="py-3 px-3 text-center font-mono text-xs text-slate-400">${idx + 1}</td>
+                        <td class="py-3 px-4">
+                            <button type="button" onclick="copyTextToClipboard('${escapeHtml(item.fullName)}', '已複製：${escapeHtml(item.fullName)}')"
+                                    title="點擊單筆複製"
+                                    class="mono text-xs sm:text-sm font-bold text-slate-800 bg-slate-100 hover:bg-blue-600 hover:text-white px-2.5 py-1.5 rounded-lg transition text-left break-all flex items-center justify-between gap-2">
+                                <span>${highlightedName}</span>
+                                <i class="fa-regular fa-copy opacity-40 group-hover:opacity-100 shrink-0"></i>
+                            </button>
+                        </td>
+                        <td class="py-3 px-3 font-mono text-xs">${escapeHtml(item.f1)}</td>
+                        <td class="py-3 px-3 font-mono text-xs">${escapeHtml(item.f2)}/${escapeHtml(item.f3)}/${escapeHtml(item.f4)}</td>
+                        <td class="py-3 px-3 font-mono text-xs">${escapeHtml(item.f5)}</td>
+                        <td class="py-3 px-3 font-mono text-xs">${escapeHtml(item.f6)} / ${escapeHtml(item.f7)}</td>
+                        <td class="py-3 px-3 font-mono text-xs font-medium text-blue-700">${escapeHtml(item.f8)}</td>
+                        <td class="py-3 px-3 font-mono text-xs text-amber-800">${escapeHtml(item.f9)}</td>
+                        <td class="py-3 px-3 font-mono text-xs text-rose-700 font-bold">${escapeHtml(item.f10)}</td>
+                        <td class="py-3 px-3 font-mono text-xs">${escapeHtml(item.f11)}</td>
+                        <td class="py-3 px-3 text-center">
+                            <div class="flex items-center justify-center gap-1">
+                                <button type="button" onclick="loadRowToForm(${idx})" title="帶入上方表單編輯" class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" onclick="deleteRow(${idx})" title="刪除此筆" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+                                    <i class="fa-regular fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 將清單中的某一筆帶回上方表單以便修改或複製微調
+        function loadRowToForm(index) {
+            const item = generatedList[index];
+            if (!item) return;
+
+            document.getElementById('f1_type').value = item.f1 || 'F';
+            document.getElementById('f2_fab').value = item.f2 || '';
+            document.getElementById('f3_building').value = item.f3 || 'F';
+            document.getElementById('f4_floor').value = item.f4 || '';
+            document.getElementById('f5_pillar').value = item.f5 || '';
+            document.getElementById('f6_dept').value = item.f6 || 'ME';
+            document.getElementById('f7_system').value = item.f7 || '';
+            document.getElementById('f8_gateway').value = item.f8 || '';
+            document.getElementById('f9_category').value = item.f9 || '';
+            document.getElementById('f10_unit').value = item.f10 || '';
+            document.getElementById('f11_asset').value = item.f11 || '';
+
+            handleDeptChange();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`已將第 ${index + 1} 筆資料帶入上方參數區`, 'info');
+        }
+
+        // 刪除單筆資料
+        function deleteRow(index) {
+            generatedList.splice(index, 1);
+            saveToStorage();
+            renderTable();
+            showToast('已刪除該筆資料', 'info');
+        }
+
+        // 開啟清空確認視窗
+        function clearAllRows() {
+            if (generatedList.length === 0) {
+                showToast('目前清單已經是空的', 'info');
+                return;
+            }
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // 關閉清空確認視窗
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 執行清空所有資料
+        function executeClearAll() {
+            generatedList = [];
+            saveToStorage();
+            renderTable();
+            closeConfirmModal();
+            showToast('已清空所有命名清單', 'info');
+        }
+
+        // 複製清單中全部完整命名編碼
+        function copyAllNames() {
+            if (generatedList.length === 0) {
+                showToast('清單目前沒有資料可複製！', 'error');
+                return;
+            }
+            const allText = generatedList.map(item => item.fullName).join('\n');
+            copyTextToClipboard(allText, `已複製全部 ${generatedList.length} 筆命名編碼！`);
+        }
+
+        // 匯出 UTF-8 BOM CSV 檔案
+        function exportCSV() {
+            if (generatedList.length === 0) {
+                showToast('清單目前沒有資料可匯出！', 'error');
+                return;
+            }
+
+            const headers = [
+                '序號',
+                '完整命名編碼',
+                '1_類別(Type)',
+                '2_廠區(Fab)',
+                '3_棟別(Building)',
+                '4_樓層(Floor)',
+                '5_柱位/ToolID',
+                '6_系統課(Dept)',
+                '7_系統別/設備編碼',
+                '8_傳輸裝置編碼(Gateway)',
+                '9_Sensor類別(Category)',
+                '10_量值單位(Unit)',
+                '11_資產/儀器編號'
+            ];
+
+            const escapeCsvCell = (val) => {
+                const str = String(val ?? '');
+                if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+                    return `"${str.replace(/"/g, '""')}"`;
+                }
+                return str;
+            };
+
+            const rows = generatedList.map((item, idx) => [
+                idx + 1,
+                item.fullName,
+                item.f1,
+                item.f2,
+                item.f3,
+                item.f4,
+                item.f5,
+                item.f6,
+                item.f7,
+                item.f8,
+                item.f9,
+                item.f10,
+                item.f11
+            ].map(escapeCsvCell).join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const now = new Date();
+            const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `設備點位命名清單_${timestamp}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`已匯出 CSV 檔案（共 ${generatedList.length} 筆）`, 'success');
+        }
+
+        // 切換三軸感測器安裝方式 (1, 2, 3)
+        function selectMountMode(mode) {
+            currentMountMode = mode;
+
+            [1, 2, 3].forEach(m => {
+                const btn = document.getElementById(`mountBtn${m}`);
+                const check = document.getElementById(`mountCheck${m}`);
+                const title = btn ? btn.querySelector('div > div:first-child') : null;
+
+                if (!btn || !check) return;
+
+                if (m === mode) {
+                    btn.classList.remove('border-slate-200', 'bg-slate-50', 'hover:border-indigo-300');
+                    btn.classList.add('border-indigo-600', 'bg-indigo-50/70');
+                    check.classList.remove('text-slate-300');
+                    check.classList.add('text-indigo-600');
+                    if (title) {
+                        title.classList.remove('text-slate-500');
+                        title.classList.add('text-indigo-600');
+                    }
+                } else {
+                    btn.classList.remove('border-indigo-600', 'bg-indigo-50/70');
+                    btn.classList.add('border-slate-200', 'bg-slate-50', 'hover:border-indigo-300');
+                    check.classList.remove('text-indigo-600');
+                    check.classList.add('text-slate-300');
+                    if (title) {
+                        title.classList.remove('text-indigo-600');
+                        title.classList.add('text-slate-500');
+                    }
+                }
+            });
+
+            renderSimulator();
+        }
+
+        // 依目前安裝姿態與上方 1~11 欄參數，推算 7 筆模擬展開點位
+        function getSimulatedPoints() {
+            const data = getCurrentFormData();
+
+            // 三種安裝方式對應的 X / Y / Z 實體物理方向
+            const axisMapByMode = {
+                1: { X: 'V', Y: 'A', Z: 'H' }, // Z->H, X->V => Y->A
+                2: { X: 'H', Y: 'A', Z: 'V' }, // Z->V, X->H => Y->A
+                3: { X: 'H', Y: 'V', Z: 'A' }  // Z->A, X->H => Y->V
+            };
+            const dirLabelMap = {
+                'H': 'H (水平)',
+                'V': 'V (垂直)',
+                'A': 'A (軸向)',
+                '': '無方向性'
+            };
+
+            const axisMap = axisMapByMode[currentMountMode] || axisMapByMode[1];
+
+            const channels = [
+                { channel: 'X 軸加速度', dir: axisMap.X, vib: 'Acc', unit: 'g' },
+                { channel: 'X 軸速度',   dir: axisMap.X, vib: 'Vel', unit: 'mm/s' },
+                { channel: 'Y 軸加速度', dir: axisMap.Y, vib: 'Acc', unit: 'g' },
+                { channel: 'Y 軸速度',   dir: axisMap.Y, vib: 'Vel', unit: 'mm/s' },
+                { channel: 'Z 軸加速度', dir: axisMap.Z, vib: 'Acc', unit: 'g' },
+                { channel: 'Z 軸速度',   dir: axisMap.Z, vib: 'Vel', unit: 'mm/s' },
+                { channel: '溫度感測',   dir: '',        vib: 'Temp', unit: 'C' }
+            ];
+
+            return channels.map(ch => {
+                let simCat = data.f9;
+
+                if (simCat.includes('$DIR') || simCat.includes('$VIB')) {
+                    if (ch.dir === '') {
+                        simCat = simCat.replace(/\$DIR-/g, '').replace(/\$DIR/g, '');
+                    } else {
+                        simCat = simCat.replace(/\$DIR/g, ch.dir);
+                    }
+                    simCat = simCat.replace(/\$VIB/g, ch.vib);
+                } else {
+                    // 若使用者已手動選取具體代碼，仍依選定的機器與驅動端模擬展開
+                    const machinePreset = document.getElementById('f9_machine_preset').value;
+                    const machine = machinePreset === 'CUSTOM' ? 'motor' : machinePreset;
+                    const drive = document.getElementById('f9_drive').value;
+                    simCat = [ch.dir, machine + ch.vib, drive].filter(Boolean).join('-');
+                }
+
+                const simUnit = data.f10.includes('$UNIT')
+                    ? data.f10.replace(/\$UNIT/g, ch.unit)
+                    : ch.unit;
+
+                const fields = [
+                    data.f1, data.f2, data.f3, data.f4, data.f5,
+                    data.f6, data.f7, data.f8, simCat, simUnit, data.f11
+                ];
+                const fullName = fields.filter(val => val !== '').join('_');
+
+                return {
+                    channel: ch.channel,
+                    dirText: dirLabelMap[ch.dir] || ch.dir,
+                    vibUnitText: `${ch.vib} (${ch.unit})`,
+                    simCat,
+                    simUnit,
+                    fullName
+                };
+            });
+        }
+
+        // 渲染三軸感測器 7 筆模擬預覽表格
+        function renderSimulator() {
+            const tbody = document.getElementById('simulatorTableBody');
+            if (!tbody) return;
+
+            const points = getSimulatedPoints();
+            tbody.innerHTML = points.map((pt, idx) => {
+                const isTemp = pt.dirText === '無方向性';
+                const badgeClass = isTemp
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-indigo-100 text-indigo-800';
+
+                return `
+                    <tr class="hover:bg-indigo-50/40 transition group">
+                        <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-400">${idx + 1}</td>
+                        <td class="py-2.5 px-3 font-medium text-slate-700 text-xs sm:text-sm">${escapeHtml(pt.channel)}</td>
+                        <td class="py-2.5 px-3">
+                            <span class="inline-block px-2 py-0.5 rounded text-xs font-bold mono ${badgeClass}">
+                                ${escapeHtml(pt.dirText)}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-xs text-slate-600">${escapeHtml(pt.vibUnitText)}</td>
+                        <td class="py-2.5 px-4">
+                            <button type="button"
+                                    onclick="copyTextToClipboard('${escapeHtml(pt.fullName)}', '已複製模擬點位：${escapeHtml(pt.fullName)}')"
+                                    title="點擊單筆複製"
+                                    class="mono text-xs sm:text-sm font-bold text-slate-800 bg-slate-100 hover:bg-indigo-600 hover:text-white px-2.5 py-1 rounded-lg transition text-left break-all flex items-center justify-between gap-2 w-full">
+                                <span>${escapeHtml(pt.fullName)}</span>
+                                <i class="fa-regular fa-copy opacity-40 group-hover:opacity-100 shrink-0"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 複製模擬預覽的 7 筆點位名稱
+        function copySimulatedPoints() {
+            const points = getSimulatedPoints();
+            const text = points.map(p => p.fullName).join('\n');
+            copyTextToClipboard(text, '已複製 7 筆模擬展開點位！');
+        }
+
+        // 複製單一即時預覽字串
+        function copySinglePreview() {
+            const text = document.getElementById('livePreview').textContent;
+            copyTextToClipboard(text, '已複製目前預覽編碼！');
+        }
+
+        // 相容 iFrame 的剪貼簿複製函式
+        function copyTextToClipboard(text, successMessage = '已複製到剪貼簿！') {
+            if (!text) return;
+
+            const fallbackCopy = () => {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-9999px';
+                textArea.style.top = '0';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        showToast(successMessage, 'success');
+                    } else {
+                        showToast('複製失敗，請手動選取複製', 'error');
+                    }
+                } catch (err) {
+                    showToast('複製失敗，請手動選取複製', 'error');
+                }
+                document.body.removeChild(textArea);
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(successMessage, 'success'))
+                    .catch(() => fallbackCopy());
+            } else {
+                fallbackCopy();
+            }
+        }
+
+        // 顯示右下角 Toast 提示訊息
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const styleMap = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                info: 'bg-slate-800 text-white border-blue-400',
+                error: 'bg-red-600 text-white border-red-300'
+            };
+            const iconMap = {
+                success: 'fa-circle-check text-emerald-400',
+                info: 'fa-circle-info text-blue-400',
+                error: 'fa-circle-exclamation text-white'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border-l-4 text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styleMap[type] || styleMap.success}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${iconMap[type] || iconMap.success}"></i>
+                <span>${escapeHtml(message)}</span>
+            `;
+
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => {
+                    if (toast.parentNode) {
+                        toast.parentNode.removeChild(toast);
+                    }
+                }, 300);
+            }, 2600);
+        }
+
+        // HTML 特殊字元跳脫工具
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+    </script>
+</body>
+</html>
